@@ -81,7 +81,8 @@ def register_routes(app, settings):
 
     @app.post("/api/build-apk")
     def build_apk():
-        result = actions.dispatch_build("main")
+        saved = store.settings()
+        result = actions.dispatch_build("main", saved.get("file_size", 0), saved.get("file_size_unit", "MB"))
         store.log("apk.build.github_actions", result.get("message", result.get("error", "failed")))
         return jsonify(result), 202 if result.get("ok") else 503
 

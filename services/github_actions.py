@@ -21,12 +21,12 @@ class GitHubActions:
         except (OSError, subprocess.SubprocessError):
             return ""
 
-    def dispatch_build(self, ref="main"):
+    def dispatch_build(self, ref="main", target_size="0", target_unit="MB"):
         gh = shutil.which("gh")
         if gh:
             try:
                 result = subprocess.run(
-                    [gh, "workflow", "run", "build-apk.yml", "--repo", self.repository, "--ref", ref],
+                    [gh, "workflow", "run", "build-apk.yml", "--repo", self.repository, "--ref", ref, "-f", f"target_size={target_size}", "-f", f"target_unit={target_unit}"],
                     capture_output=True,
                     text=True,
                     timeout=20,
@@ -43,7 +43,7 @@ class GitHubActions:
         url = f"https://api.github.com/repos/{self.repository}/actions/workflows/build-apk.yml/dispatches"
         headers = {"Accept": "application/vnd.github+json", "Authorization": f"Bearer {self.token}", "X-GitHub-Api-Version": "2022-11-28"}
         try:
-            response = requests.post(url, headers=headers, json={"ref": ref}, timeout=self.timeout)
+            response = requests.post(url, headers=headers, json={"ref": ref, "inputs": {"target_size": str(target_size), "target_unit": target_unit}}, timeout=self.timeout)
             if response.status_code == 204:
                 return {"ok": True, "message": "Build APK dikirim ke GitHub Actions.", "repository": self.repository, "ref": ref}
             return {"ok": False, "error": f"GitHub menolak dispatch ({response.status_code}): {response.text[:300]} CLI: {cli_error}"}
@@ -77,6 +77,25 @@ class GitHubActions:
                     "updated_at": run.get("updated_at"),
                     "url": run.get("html_url"),
                 })
-            return {"ok": True, "repository": self.repository, "runs": runs}
+            artifacts = self.latest_artifacts(limit)
+            return {"ok": True, "repository": self.repository, "runs": runs, "artifacts": artifacts}
         except requests.RequestException as exc:
             return {"ok": False, "repository": self.repository, "runs": [], "error": str(exc)}
+
+    def latest_artifacts(self, limit=5):
+        url = f"https://api.github.com/repos/{self.repository}/actions/artifacts"
+        headers = {"Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"}
+        if self.token:
+            headers["Authorization"] = f"Bearer {self.token}"
+        try:
+            response = requests.get(url, headers=headers, params={"per_page": limit}, timeout=self.timeout)
+            response.raise_for_status()
+            return [{
+                "name": item.get("name"),
+                "size_bytes": item.get("size_in_bytes", 0),
+                "expired": item.get("expired", False),
+                "created_at": item.get("created_at"),
+                "url": item.get("archive_download_url"),
+            } for item in response.json().get("artifacts", [])]
+        except requests.RequestException:
+            return []

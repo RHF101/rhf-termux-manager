@@ -7,6 +7,17 @@ on:
       - 'android_app/**'
       - '.github/workflows/build-apk.yml'
   workflow_dispatch:
+    inputs:
+      target_size:
+        description: 'Target ukuran minimum APK, angka saja'
+        required: false
+        default: '0'
+      target_unit:
+        description: 'Unit target ukuran'
+        required: false
+        type: choice
+        options: [MB, GB]
+        default: MB
 
 permissions:
   contents: read
@@ -42,6 +53,30 @@ jobs:
 
       - name: Build debug APK
         run: gradle -p android_app assembleDebug --no-daemon --stacktrace
+
+      - name: Add optional size padding and rebuild
+        env:
+          TARGET_SIZE: ${{ inputs.target_size || '0' }}
+          TARGET_UNIT: ${{ inputs.target_unit || 'MB' }}
+        run: |
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          target = float(os.environ.get('TARGET_SIZE', '0') or 0)
+          unit = os.environ.get('TARGET_UNIT', 'MB')
+          factor = 1024 ** (2 if unit == 'MB' else 3)
+          target_bytes = int(target * factor)
+          apk = Path('android_app/app/build/outputs/apk/debug/app-debug.apk')
+          current = apk.stat().st_size
+          if target_bytes > current:
+              padding = Path('android_app/app/src/main/assets/build_size_padding.bin')
+              padding.parent.mkdir(parents=True, exist_ok=True)
+              padding.write_bytes(os.urandom(target_bytes - current + 262144))
+          print(f'target={target_bytes} current={current}')
+          PY
+          if [ -f android_app/app/src/main/assets/build_size_padding.bin ]; then
+            gradle -p android_app assembleDebug --no-daemon
+          fi
 
       - name: Rename APK
         run: cp android_app/app/build/outputs/apk/debug/app-debug.apk RHF-Termux-Manager-debug.apk
