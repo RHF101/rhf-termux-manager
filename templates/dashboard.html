@@ -14,6 +14,7 @@
     <section class="card payment"><div class="card-head"><h3>Pembayaran Solana</h3><span class="tag premium">PREMIUM</span></div><p class="muted">Kirim tepat {{ price }} SOL ke wallet berikut, lalu masukkan signature transaksi.</p><code class="wallet">{{ recipient }}</code><label>Signature transaksi<input id="signature" placeholder="Signature Solana" autocomplete="off"></label><button id="verify-btn">Verifikasi pembayaran</button><p id="payment-msg" class="msg"></p></section>
     <section class="card"><div class="card-head"><h3>Status perangkat</h3><button id="refresh" class="icon-btn">Refresh</button></div><div id="device" class="metrics">Memuat...</div></section>
     <section class="card wide"><div class="card-head"><h3>Aktivitas</h3><span class="muted">50 terakhir</span></div><div id="activity" class="activity">Memuat...</div></section>
+    <section class="card wide"><div class="card-head"><h3>GitHub Actions</h3><a class="action-link" href="https://github.com/RHF101/rhf-termux-manager/actions" target="_blank" rel="noreferrer">Buka Actions ↗</a></div><p class="muted" id="actions-repo">Memantau repository RHF101/rhf-termux-manager...</p><div id="actions" class="actions-list">Memuat status build...</div></section>
   </div>
 </main><script src="{{ url_for('static', filename='app.js') }}"></script>
 </body></n</html>

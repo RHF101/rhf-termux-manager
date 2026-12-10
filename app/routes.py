@@ -4,6 +4,7 @@ from PIL import Image
 
 from services.apk_builder import ApkBuilder
 from services.device import get_device_status
+from services.github_actions import GitHubActions
 from services.solana import SolanaVerifier
 from services.storage import JsonStore
 
@@ -22,6 +23,7 @@ def register_routes(app, settings):
     store = JsonStore(settings.data_dir)
     verifier = SolanaVerifier(settings.solana_rpc_url, settings.solana_recipient, settings.price_lamports)
     builder = ApkBuilder(Path(app.root_path).parent)
+    actions = GitHubActions()
 
     @app.get("/")
     def index():
@@ -30,6 +32,10 @@ def register_routes(app, settings):
     @app.get("/api/status")
     def status():
         return jsonify({"device": get_device_status(), "settings": store.settings(), "activity": store.activity(), "payment_price_sol": settings.sol_price_sol, "recipient": settings.solana_recipient})
+
+    @app.get("/api/actions")
+    def actions_status():
+        return jsonify(actions.latest_runs())
 
     @app.post("/api/settings")
     def save_settings():
