@@ -1,0 +1,9 @@
+.env
+__pycache__/
+*.pyc
+.pytest_cache/
+data/*.json
+data/builds/
+android_app/.gradle/
+android_app/build/
+android_app/app/build/
