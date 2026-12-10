@@ -22,7 +22,6 @@ def format_size(size):
 def register_routes(app, settings):
     store = JsonStore(settings.data_dir)
     verifier = SolanaVerifier(settings.solana_rpc_url, settings.solana_recipient, settings.price_lamports)
-    builder = ApkBuilder(Path(app.root_path).parent)
     actions = GitHubActions()
 
     @app.get("/")
@@ -76,13 +75,9 @@ def register_routes(app, settings):
 
     @app.post("/api/build-apk")
     def build_apk():
-        payload = request.get_json(silent=True) or {}
-        app_name = str(payload.get("app_name") or store.settings().get("app_name") or settings.app_name).strip()
-        result = builder.build(app_name)
-        store.log("apk.build", result.get("message", result.get("path", "failed")))
-        if result.get("ok"):
-            result["size"] = format_size(result["size_bytes"])
-        return jsonify(result), 200 if result.get("ok") else 503
+        result = actions.dispatch_build("main")
+        store.log("apk.build.github_actions", result.get("message", result.get("error", "failed")))
+        return jsonify(result), 202 if result.get("ok") else 503
 
     @app.post("/api/payment/verify")
     def verify_payment():

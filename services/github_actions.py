@@ -1,4 +1,6 @@
 import os
+import shutil
+import subprocess
 
 import requests
 
@@ -6,8 +8,31 @@ import requests
 class GitHubActions:
     def __init__(self, repository=None, token=None, timeout=10):
         self.repository = repository or os.getenv("GITHUB_REPOSITORY", "RHF101/rhf-termux-manager")
-        self.token = token or os.getenv("GITHUB_TOKEN", "")
+        self.token = token or os.getenv("GITHUB_TOKEN", "") or self._gh_token()
         self.timeout = timeout
+
+    @staticmethod
+    def _gh_token():
+        if not shutil.which("gh"):
+            return ""
+        try:
+            result = subprocess.run(["gh", "auth", "token"], capture_output=True, text=True, timeout=5)
+            return result.stdout.strip() if result.returncode == 0 else ""
+        except (OSError, subprocess.SubprocessError):
+            return ""
+
+    def dispatch_build(self, ref="main"):
+        if not self.token:
+            return {"ok": False, "error": "GITHUB_TOKEN tidak tersedia. Jalankan gh auth login atau isi GITHUB_TOKEN di .env."}
+        url = f"https://api.github.com/repos/{self.repository}/actions/workflows/build-apk.yml/dispatches"
+        headers = {"Accept": "application/vnd.github+json", "Authorization": f"Bearer {self.token}", "X-GitHub-Api-Version": "2022-11-28"}
+        try:
+            response = requests.post(url, headers=headers, json={"ref": ref}, timeout=self.timeout)
+            if response.status_code == 204:
+                return {"ok": True, "message": "Build APK dikirim ke GitHub Actions.", "repository": self.repository, "ref": ref}
+            return {"ok": False, "error": f"GitHub menolak dispatch ({response.status_code}): {response.text[:300]}"}
+        except requests.RequestException as exc:
+            return {"ok": False, "error": f"Tidak bisa menghubungi GitHub: {exc}"}
 
     def latest_runs(self, limit=5):
         url = f"https://api.github.com/repos/{self.repository}/actions/runs"
