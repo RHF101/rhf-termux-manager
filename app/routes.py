@@ -5,6 +5,7 @@ from PIL import Image
 from services.apk_builder import ApkBuilder
 from services.device import get_device_status
 from services.github_actions import GitHubActions
+from services.git_sync import GitSync
 from services.solana import SolanaVerifier
 from services.storage import JsonStore
 
@@ -23,6 +24,7 @@ def register_routes(app, settings):
     store = JsonStore(settings.data_dir)
     verifier = SolanaVerifier(settings.solana_rpc_url, settings.solana_recipient, settings.price_lamports)
     actions = GitHubActions()
+    git_sync = GitSync(Path(app.root_path).parent)
 
     @app.get("/")
     def index():
@@ -48,7 +50,10 @@ def register_routes(app, settings):
         if not name or unit not in {"MB", "GB"}:
             return jsonify({"error": "Nama aplikasi dan unit ukuran wajib valid."}), 400
         saved = store.save_settings({"app_name": name, "file_size": file_size, "file_size_unit": unit})
+        git_sync.set_app_name(name)
+        sync = git_sync.commit_and_push("Update app name")
         store.log("settings.updated", name)
+        saved["sync"] = sync
         return jsonify(saved)
 
     @app.post("/api/icon")
@@ -68,8 +73,9 @@ def register_routes(app, settings):
             text = manifest.read_text()
             text = text.replace('android:icon="@drawable/ic_launcher"', 'android:icon="@drawable/app_icon"')
             manifest.write_text(text)
+            sync = GitSync(Path(app.root_path).parent).commit_and_push("Update app icon")
             store.log("icon.updated", uploaded.filename)
-            return jsonify({"ok": True, "message": "Ikon proyek diperbarui."})
+            return jsonify({"ok": sync.get("ok", False), "message": "Ikon proyek diperbarui. " + sync.get("message", "")})
         except Exception as exc:
             return jsonify({"error": f"File ikon tidak valid: {exc}"}), 400
 
