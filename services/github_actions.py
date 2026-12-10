@@ -22,15 +22,31 @@ class GitHubActions:
             return ""
 
     def dispatch_build(self, ref="main"):
+        gh = shutil.which("gh")
+        if gh:
+            try:
+                result = subprocess.run(
+                    [gh, "workflow", "run", "build-apk.yml", "--repo", self.repository, "--ref", ref],
+                    capture_output=True,
+                    text=True,
+                    timeout=20,
+                )
+                if result.returncode == 0:
+                    return {"ok": True, "message": "Build APK dikirim ke GitHub Actions.", "repository": self.repository, "ref": ref}
+                cli_error = (result.stderr or result.stdout).strip()[-500:]
+            except (OSError, subprocess.SubprocessError) as exc:
+                cli_error = str(exc)
+        else:
+            cli_error = "Perintah gh tidak ditemukan."
         if not self.token:
-            return {"ok": False, "error": "GITHUB_TOKEN tidak tersedia. Jalankan gh auth login atau isi GITHUB_TOKEN di .env."}
+            return {"ok": False, "error": f"GitHub menolak dispatch: {cli_error} Jalankan gh auth status."}
         url = f"https://api.github.com/repos/{self.repository}/actions/workflows/build-apk.yml/dispatches"
         headers = {"Accept": "application/vnd.github+json", "Authorization": f"Bearer {self.token}", "X-GitHub-Api-Version": "2022-11-28"}
         try:
             response = requests.post(url, headers=headers, json={"ref": ref}, timeout=self.timeout)
             if response.status_code == 204:
                 return {"ok": True, "message": "Build APK dikirim ke GitHub Actions.", "repository": self.repository, "ref": ref}
-            return {"ok": False, "error": f"GitHub menolak dispatch ({response.status_code}): {response.text[:300]}"}
+            return {"ok": False, "error": f"GitHub menolak dispatch ({response.status_code}): {response.text[:300]} CLI: {cli_error}"}
         except requests.RequestException as exc:
             return {"ok": False, "error": f"Tidak bisa menghubungi GitHub: {exc}"}
 
